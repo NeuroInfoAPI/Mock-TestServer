@@ -146,6 +146,7 @@ export async function importFromUpstream(input: ImportRequest): Promise<ImportRe
 
 export function asTwitchStreamData(value: unknown): TwitchStreamData | null {
   if (!value || typeof value !== "object") return null;
+  if (typeof (value as { isLive?: unknown }).isLive !== "boolean") return null;
   return value as TwitchStreamData;
 }
 
@@ -156,7 +157,15 @@ export function asTwitchVods(value: unknown): TwitchVod[] | null {
 
 export function asScheduleResponse(value: unknown): ScheduleResponse | null {
   if (!value || typeof value !== "object") return null;
-  return value as ScheduleResponse;
+  const schedule = value as ScheduleResponse;
+  if (!Array.isArray(schedule.schedule)) return null;
+  return {
+    ...schedule,
+    schedule: schedule.schedule.map((entry) => ({
+      ...entry,
+      segments: Array.isArray(entry.segments) ? entry.segments : [],
+    })),
+  };
 }
 
 export function asSubathonArray(value: unknown): SubathonData[] | null {

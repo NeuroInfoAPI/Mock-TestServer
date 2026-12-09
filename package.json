@@ -1,6 +1,6 @@
 {
   "name": "nia-mock-test-server",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "main": "src/index.ts",
   "author": "Appstun",
   "license": "MIT",
@@ -15,6 +15,6 @@
   },
   "private": true,
   "dependencies": {
-    "@neuroinfoapi-client/bun": "2.8.0"
+    "@neuroinfoapi-client/bun": "2.11.0"
   }
 }

@@ -9,11 +9,20 @@ import {
   ShopProduct,
   SubathonData,
   TwitchStreamData,
+  TwitchStreamState,
   TwitchVod,
   XFeedAccount,
   XFeedEntry,
 } from "./contracts";
-import { compareYearWeek, createDefaultMockState, deepClone, getScheduleKey, splitScheduleKey } from "./defaults";
+import {
+  compareYearWeek,
+  computeStreamScheduleEntries,
+  createDefaultMockState,
+  DEFAULT_MAIN_CHANNEL,
+  deepClone,
+  getScheduleKey,
+  splitScheduleKey,
+} from "./defaults";
 
 export class StateStore {
   private readonly filePath: string;
@@ -70,7 +79,7 @@ export class StateStore {
   }
 
   setStream(stream: TwitchStreamData): void {
-    this.state.twitch.stream = deepClone(stream);
+    this.state.twitch.stream = normalizeStreamState(stream, this.state.schedule.weeks);
     this.bumpAndSave();
   }
 
@@ -91,7 +100,14 @@ export class StateStore {
 
   upsertSchedule(schedule: ScheduleResponse, setAsLatest: boolean): void {
     const key = getScheduleKey(schedule.year, schedule.week);
-    this.state.schedule.weeks[key] = deepClone({ ...schedule, imageUrl: schedule.imageUrl ?? null });
+    this.state.schedule.weeks[key] = deepClone({
+      ...schedule,
+      imageUrl: schedule.imageUrl ?? null,
+      schedule: schedule.schedule.map((entry) => ({
+        ...entry,
+        segments: Array.isArray(entry.segments) ? entry.segments : [],
+      })),
+    });
     if (setAsLatest || !this.state.schedule.latestKey) {
       this.state.schedule.latestKey = key;
     }
@@ -221,13 +237,21 @@ function sanitizeState(state: MockState): MockState {
     next.shop = createDefaultMockState().shop;
   }
 
-  next.twitch.stream = next.twitch.stream ?? { isLive: false };
-  next.twitch.vods = Array.isArray(next.twitch.vods) ? next.twitch.vods : [];
-  next.twitch.scheduleLinkedStreams = Array.isArray(next.twitch.scheduleLinkedStreams) ? next.twitch.scheduleLinkedStreams : [];
-
-  next.schedule.weeks = next.schedule.weeks ?? {};
+  next.schedule.weeks = migrateScheduleWeeks(next.schedule.weeks ?? {});
   next.schedule.latestKey = next.schedule.latestKey ?? null;
   next.schedule.devstreamtimes = Array.isArray(next.schedule.devstreamtimes) ? next.schedule.devstreamtimes : [];
+
+  next.twitch.stream = normalizeStreamState(next.twitch.stream ?? { isLive: false }, next.schedule.weeks);
+  next.twitch.vods = Array.isArray(next.twitch.vods) ? next.twitch.vods : [];
+  next.twitch.scheduleLinkedStreams = Array.isArray(next.twitch.scheduleLinkedStreams)
+    ? next.twitch.scheduleLinkedStreams.map((entry) => ({
+        ...entry,
+        scheduleEntry: {
+          ...entry.scheduleEntry,
+          segments: Array.isArray(entry.scheduleEntry?.segments) ? entry.scheduleEntry.segments : [],
+        },
+      }))
+    : [];
 
   next.subathon.byYear = next.subathon.byYear ?? {};
   next.blog.feed = normalizeBlogFeed(next.blog.feed) ?? createDefaultMockState().blog.feed;
@@ -235,7 +259,6 @@ function sanitizeState(state: MockState): MockState {
   for (const user of ALL_X_FEED_ACCOUNTS) {
     if (!Array.isArray(next.xFeed[user])) next.xFeed[user] = [];
   }
-  next.schedule.weeks = migrateScheduleWeeks(next.schedule.weeks);
 
   return next;
 }
@@ -265,11 +288,50 @@ function migrateScheduleWeeks(weeks: Record<string, ScheduleResponse>): Record<s
     migrated[key] = {
       year: schedule.year,
       week: schedule.week,
-      schedule: schedule.schedule,
+      schedule: (schedule.schedule ?? []).map((entry) => ({
+        ...entry,
+        segments: Array.isArray(entry.segments) ? entry.segments : [],
+      })),
       status,
       imageUrl: schedule.imageUrl ?? null,
     };
   }
 
   return migrated;
+}
+
+function normalizeStreamState(raw: TwitchStreamData, weeks: Record<string, ScheduleResponse>): TwitchStreamState {
+  const cloned = deepClone(raw) as TwitchStreamData & { channel?: TwitchStreamState["channel"] };
+  const channel = cloned.channel === undefined ? deepClone(DEFAULT_MAIN_CHANNEL) : cloned.channel;
+
+  if (cloned.isLive) {
+    const computed = computeStreamScheduleEntries(weeks, { isLive: true, startedAt: cloned.startedAt });
+    return {
+      isLive: true,
+      id: cloned.id ?? "331913732989",
+      title: cloned.title ?? "",
+      game: cloned.game ?? { id: "509658", name: "Just Chatting" },
+      language: cloned.language ?? "en",
+      tags: Array.isArray(cloned.tags) ? cloned.tags : [],
+      isMature: Boolean(cloned.isMature),
+      viewerCount: typeof cloned.viewerCount === "number" ? cloned.viewerCount : 0,
+      startedAt: typeof cloned.startedAt === "number" ? cloned.startedAt : Date.now(),
+      thumbnailUrl: cloned.thumbnailUrl ?? "https://static-cdn.jtvnw.net/previews-ttv/live_user_vedal987-{width}x{height}.jpg",
+      channel,
+      currentScheduleEntry: cloned.currentScheduleEntry === undefined ? computed.currentScheduleEntry : cloned.currentScheduleEntry,
+      nextScheduleEntry: cloned.nextScheduleEntry === undefined ? computed.nextScheduleEntry : cloned.nextScheduleEntry,
+    };
+  }
+
+  const computed = computeStreamScheduleEntries(weeks, { isLive: false });
+  return {
+    isLive: false,
+    title: cloned.title ?? null,
+    game: cloned.game ?? null,
+    language: cloned.language ?? null,
+    tags: Array.isArray(cloned.tags) ? cloned.tags : null,
+    isMature: typeof cloned.isMature === "boolean" ? cloned.isMature : null,
+    channel,
+    nextScheduleEntry: cloned.nextScheduleEntry === undefined ? computed.nextScheduleEntry : cloned.nextScheduleEntry,
+  };
 }

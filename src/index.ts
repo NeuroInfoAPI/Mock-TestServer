@@ -704,7 +704,10 @@ async function startServer() {
         const schedule: ScheduleResponse = {
           year: body.year,
           week: body.week,
-          schedule: body.schedule,
+          schedule: body.schedule.map((entry) => ({
+            ...entry,
+            segments: Array.isArray(entry.segments) ? entry.segments : [],
+          })),
           status,
           imageUrl: body.imageUrl === undefined ? previous?.imageUrl ?? null : body.imageUrl,
         };

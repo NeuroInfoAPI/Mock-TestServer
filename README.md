@@ -42,7 +42,7 @@ Default URLs for the NeuroInfoAPI client v2:
 - Ticket endpoint: `http://localhost:8787/api/v2/ws/ticket`
 
 
-Client setup example. The old `neuroinfoapi-client` package is deprecated; use `@neuroinfoapi-client/bun`, `@neuroinfoapi-client/node`, or `@neuroinfoapi-client/native` (all 2.8.0+):
+Client setup example. The old `neuroinfoapi-client` package is deprecated; use `@neuroinfoapi-client/bun`, `@neuroinfoapi-client/node`, or `@neuroinfoapi-client/native` (all 2.11.0+):
 
 ```ts
 import { NeuroInfoApiClient, NeuroInfoApiWebsocketClient } from "@neuroinfoapi-client/bun";
@@ -104,7 +104,7 @@ REST routes include (non-exhaustive):
   - Invalid or repeated parameters return `AP4`; unknown product IDs return `SH1`.
   - `currency` is trimmed and uppercased. The mock converts with static rates for `USD`, `EUR`, `GBP`, `JPY`, `CAD`, `AUD`, `CHF`, `SEK`, and `PLN`. Other currencies keep their original prices, like the real API.
 
-Schedules include `imageUrl: string | null` in REST responses, search results, and `scheduleUpdate` events. Existing state files are migrated automatically.
+Schedules include `imageUrl: string | null` and per-entry `segments: string[]` in REST responses, search results, and `scheduleUpdate` events. `GET /api/v2/twitch/stream` includes `channel`, `currentScheduleEntry` (when live), and `nextScheduleEntry`. Existing state files are migrated automatically.
 
 Additional docs/testing parity endpoint:
 

@@ -1,6 +1,26 @@
-import { BlogFeedData, MockState, ScheduleResponse, ShopProduct, SubathonData, TwitchStreamData, TwitchVod } from "./contracts";
+import {
+  BlogFeedData,
+  MockState,
+  ScheduleEntry,
+  ScheduleResponse,
+  ShopProduct,
+  SubathonData,
+  TwitchChannel,
+  TwitchStreamState,
+  TwitchVod,
+} from "./contracts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const CURRENT_MATCH_WINDOW_MS = 3 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
+const STREAM_SCHEDULE_TYPES = new Set<ScheduleEntry["type"]>(["normal", "TBD"]);
+
+export const DEFAULT_MAIN_CHANNEL: TwitchChannel = {
+  id: "85498365",
+  name: "vedal987",
+  displayName: "vedal987",
+  profileImageUrl: "https://static-cdn.jtvnw.net/jtv_user_pictures/vedal987-profile_image.png",
+};
 
 export function deepClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -75,11 +95,54 @@ function buildScheduleFromWeekStart(weekStart: Date, year: number, week: number,
       time: weekStart.getTime() + ((entry.day + 6) % 7) * DAY_MS + entry.hour * 60 * 60 * 1000 + entry.minute * 60 * 1000,
       message: entry.message,
       type: entry.type,
+      segments: [],
     })),
   };
 }
 
-function createDefaultStream(now: number): TwitchStreamData {
+export function computeStreamScheduleEntries(
+  weeks: Record<string, ScheduleResponse>,
+  stream: { isLive: true; startedAt?: number } | { isLive: false },
+  now: number = Date.now(),
+): { currentScheduleEntry: ScheduleEntry | null; nextScheduleEntry: ScheduleEntry | null } {
+  const getStreamEntries = (times: number[]): ScheduleEntry[] => {
+    const keys = new Set<string>();
+    for (const time of times) {
+      const { year, week } = getIsoWeekAndYear(new Date(time));
+      keys.add(getScheduleKey(year, week));
+    }
+
+    const entries: ScheduleEntry[] = [];
+    for (const key of keys) {
+      const schedule = weeks[key];
+      if (!schedule) continue;
+      for (const entry of schedule.schedule) {
+        if (STREAM_SCHEDULE_TYPES.has(entry.type)) entries.push(deepClone(entry));
+      }
+    }
+    return entries.sort((a, b) => a.time - b.time);
+  };
+
+  let currentScheduleEntry: ScheduleEntry | null = null;
+  if (stream.isLive && typeof stream.startedAt === "number" && Number.isFinite(stream.startedAt)) {
+    for (const entry of getStreamEntries([stream.startedAt - CURRENT_MATCH_WINDOW_MS, stream.startedAt + CURRENT_MATCH_WINDOW_MS])) {
+      const distance = Math.abs(entry.time - stream.startedAt);
+      if (distance <= CURRENT_MATCH_WINDOW_MS && (!currentScheduleEntry || distance < Math.abs(currentScheduleEntry.time - stream.startedAt))) {
+        currentScheduleEntry = entry;
+      }
+    }
+  }
+
+  const nextScheduleEntry =
+    getStreamEntries([now, now + WEEK_MS]).find((entry) => entry.time > now && entry.time !== currentScheduleEntry?.time) ?? null;
+
+  return { currentScheduleEntry, nextScheduleEntry };
+}
+
+function createDefaultStream(now: number, weeks: Record<string, ScheduleResponse>): TwitchStreamState {
+  const startedAt = now - 45 * 60 * 1000;
+  const { currentScheduleEntry, nextScheduleEntry } = computeStreamScheduleEntries(weeks, { isLive: true, startedAt }, now);
+
   return {
     isLive: true,
     id: "331913732989",
@@ -92,8 +155,11 @@ function createDefaultStream(now: number): TwitchStreamData {
     tags: ["Mock", "Testing", "NeuroInfoAPI"],
     isMature: false,
     viewerCount: 4242,
-    startedAt: now - 45 * 60 * 1000,
+    startedAt,
     thumbnailUrl: "https://static-cdn.jtvnw.net/previews-ttv/live_user_vedal987-{width}x{height}.jpg",
+    channel: deepClone(DEFAULT_MAIN_CHANNEL),
+    currentScheduleEntry,
+    nextScheduleEntry,
   };
 }
 
@@ -285,20 +351,22 @@ export function createDefaultMockState(): MockState {
   const currentKey = getScheduleKey(currentSchedule.year, currentSchedule.week);
   const nextKey = getScheduleKey(nextSchedule.year, nextSchedule.week);
 
+  const weeks: Record<string, ScheduleResponse> = {
+    [previousKey]: previousSchedule,
+    [currentKey]: currentSchedule,
+    [nextKey]: nextSchedule,
+  };
+
   return {
     version: 1,
     updatedAt: now,
     twitch: {
-      stream: createDefaultStream(now),
+      stream: createDefaultStream(now, weeks),
       vods: createDefaultVods(now),
       scheduleLinkedStreams: [],
     },
     schedule: {
-      weeks: {
-        [previousKey]: previousSchedule,
-        [currentKey]: currentSchedule,
-        [nextKey]: nextSchedule,
-      },
+      weeks,
       latestKey: nextKey,
       devstreamtimes: [
         monday.getTime() - 14 * DAY_MS + 18 * 60 * 60 * 1000,

@@ -256,6 +256,7 @@ function getExampleLinkedStream(status = "live") {
       time: now - 15 * 60000,
       message: "(on [secretneuroaccount](<https://twitch.tv/secretneuroaccount>)) Evil Stream",
       type: "normal",
+      segments: [],
     },
     stream,
   };
@@ -293,6 +294,12 @@ function getDefaultEventPayload(eventType) {
       }],
     };
   }
+  const mainChannel = {
+    id: "85498365",
+    name: "vedal987",
+    displayName: "vedal987",
+    profileImageUrl: "https://static-cdn.jtvnw.net/jtv_user_pictures/vedal987-profile_image.png",
+  };
   const defaults = {
     streamOnline: {
       isLive: true,
@@ -305,13 +312,29 @@ function getDefaultEventPayload(eventType) {
       viewerCount: 1234,
       startedAt: now - 120000,
       thumbnailUrl: "https://static-cdn.jtvnw.net/previews-ttv/live_user_vedal987-{width}x{height}.jpg",
+      channel: mainChannel,
+      currentScheduleEntry: null,
+      nextScheduleEntry: null,
     },
-    streamOffline: { isLive: false },
+    streamOffline: {
+      isLive: false,
+      title: "Mock stream offline",
+      game: { id: "509658", name: "Just Chatting" },
+      language: "en",
+      tags: ["Mock"],
+      isMature: false,
+      channel: mainChannel,
+      nextScheduleEntry: null,
+    },
     streamUpdate: {
+      isLive: true,
       title: "Updated title",
       game: { id: "509658", name: "Just Chatting" },
       language: "en",
       isMature: false,
+      channel: mainChannel,
+      currentScheduleEntry: null,
+      nextScheduleEntry: null,
     },
     scheduleUpdate: {
       year: Number(els.scheduleYear.value) || new Date().getUTCFullYear(),
@@ -351,13 +374,14 @@ function getDefaultEventPayload(eventType) {
       viewerCount: 420,
       startedAt: now - 120000,
       thumbnailUrl: "https://static-cdn.jtvnw.net/previews-ttv/live_user_vedal987-{width}x{height}.jpg",
+      channel: { id: "1234567890", name: "secretneuroaccount", displayName: "secretneuroaccount", profileImageUrl: null },
     },
     streamRaidIncoming: {
-      channel: { displayName: "Incoming", name: "incoming", id: "123" },
+      channel: { displayName: "Incoming", name: "incoming", id: "123", profileImageUrl: null },
       viewerCount: 250,
     },
     streamRaidOutgoing: {
-      channel: { displayName: "Outgoing", name: "outgoing", id: "456" },
+      channel: { displayName: "Outgoing", name: "outgoing", id: "456", profileImageUrl: null },
       viewerCount: 310,
     },
     blogFeedUpdate: {

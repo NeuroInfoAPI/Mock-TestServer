@@ -16,7 +16,10 @@ import type {
   SubathonData,
   SubathonGoal,
   SubathonYearsResponse,
+  TwitchChannel,
+  TwitchOfflineStreamData,
   TwitchStreamData,
+  TwitchStreamState,
   TwitchVod,
   WsEventDataMap,
   WsEventType,
@@ -43,7 +46,10 @@ export type {
   SubathonData,
   SubathonGoal,
   SubathonYearsResponse,
+  TwitchChannel,
+  TwitchOfflineStreamData,
   TwitchStreamData,
+  TwitchStreamState,
   TwitchVod,
   WsEventDataMap,
   WsEventType,
@@ -87,7 +93,7 @@ export interface MockState {
   version: 1;
   updatedAt: number;
   twitch: {
-    stream: TwitchStreamData;
+    stream: TwitchStreamState;
     vods: TwitchVod[];
     scheduleLinkedStreams: ScheduleLinkedStreamInfo[];
   };
