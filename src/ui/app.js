@@ -22,7 +22,7 @@ const els = {
   consoleToggle: $("consoleToggle"),
 
   streamEditor: $("streamEditor"),
-  vodsEditor: $("vodsEditor"),
+  streamArchiveEditor: $("streamArchiveEditor"),
   linkedStreamsEditor: $("linkedStreamsEditor"),
   shopEditor: $("shopEditor"),
 
@@ -163,6 +163,7 @@ function fillFromSnapshot() {
       blogEntries: snap.blog?.feed?.entries?.length ?? 0,
       blogLastUpdated: snap.blog?.feed?.lastUpdated ?? null,
       xFeedEntries: Object.fromEntries(Object.entries(snap.xFeed).map(([user, entries]) => [user, entries.length])),
+      archivedStreams: snap.twitch.streams?.length ?? 0,
       scheduleLinkedStreams: snap.twitch.scheduleLinkedStreams?.length ?? 0,
       shopProducts: snap.shop?.products?.length ?? 0,
     },
@@ -172,7 +173,7 @@ function fillFromSnapshot() {
 
   // Twitch editors
   els.streamEditor.value = JSON.stringify(snap.twitch.stream, null, 2);
-  els.vodsEditor.value = JSON.stringify(snap.twitch.vods, null, 2);
+  els.streamArchiveEditor.value = JSON.stringify(snap.twitch.streams || [], null, 2);
   els.linkedStreamsEditor.value = JSON.stringify(snap.twitch.scheduleLinkedStreams || [], null, 2);
   els.shopEditor.value = JSON.stringify(snap.shop?.products || [], null, 2);
   els.xFeedEditor.value = JSON.stringify(snap.xFeed[els.xFeedUser.value] || [], null, 2);
@@ -249,7 +250,12 @@ function getExampleLinkedStream(status = "live") {
       : { isLive: false };
   return {
     status,
-    channel: { id: "1234567890", name: "secretneuroaccount", displayName: "secretneuroaccount" },
+    channel: {
+      id: "1234567890",
+      name: "secretneuroaccount",
+      displayName: "secretneuroaccount",
+      profileImageUrl: "https://static-cdn.jtvnw.net/jtv_user_pictures/secretneuroaccount-profile_image-300x300.png",
+    },
     linkType: "on",
     scheduleEntry: {
       day: new Date(now).getUTCDay() || 7,
@@ -260,6 +266,54 @@ function getExampleLinkedStream(status = "live") {
     },
     stream,
   };
+}
+
+function getExampleVod(streamId, vodId, title, createdAt, duration) {
+  return {
+    id: vodId,
+    streamId,
+    title,
+    url: `https://www.twitch.tv/videos/${vodId}`,
+    viewable: "public",
+    type: "archive",
+    language: "en",
+    duration,
+    viewCount: 54321,
+    createdAt,
+    publishedAt: createdAt,
+    thumbnailUrl: `https://static-cdn.jtvnw.net/cf_vods/mock/vedal987_${streamId}//thumb/thumb0-%{width}x%{height}.jpg`,
+  };
+}
+
+function getExampleArchivedStreams() {
+  const now = Date.now();
+  const recentStart = now - 2 * 86400000;
+  const oldStart = now - 70 * 86400000;
+  return [
+    {
+      streamId: "318593799396",
+      startedAt: recentStart,
+      endedAt: recentStart + (2 * 3600 + 22 * 60 + 33) * 1000,
+      title: "local tutel forgets to title his dev stream <--",
+      games: [
+        { id: "509658", name: "Just Chatting", startedAt: recentStart },
+        { id: "1469308723", name: "Software and Game Development", startedAt: recentStart + 20 * 60000 },
+      ],
+      vod: { ...getExampleVod("318593799396", "2952188930", "local tutel forgets to title his dev stream <--", recentStart, "2h22m33s"), isAvailable: true },
+    },
+    {
+      streamId: "323888365817",
+      startedAt: oldStart,
+      endedAt: oldStart + (2 * 3600 + 21 * 60 + 20) * 1000,
+      title: "My First Livestream - Neuro-sama",
+      games: [],
+      vod: {
+        ...getExampleVod("323888365817", "2525705075", "My First Livestream - Neuro-sama", oldStart, "2h21m20s"),
+        isAvailable: false,
+        unavailableSince: oldStart + 60 * 86400000,
+      },
+    },
+  ];
 }
 
 function getDefaultEventPayload(eventType) {
@@ -482,7 +536,7 @@ function bindEvents() {
   };
 
   importHandler("importStream", "stream");
-  importHandler("importVods", "vods");
+  importHandler("importStreamArchive", "streams");
   importHandler("importScheduleLatest", "scheduleLatest");
   importHandler("importSubathonCurrent", "subathonCurrent");
   importHandler("importDevstreamTimes", "devstreamtimes");
@@ -513,16 +567,20 @@ function bindEvents() {
     }).catch((e) => log(e.message, "err")),
   );
 
-  $("saveVods").addEventListener("click", () =>
-    withLoading("saveVods", async () => {
-      const payload = parseJsonEditor(els.vodsEditor, "vods");
-      await requestJson("/api/v2/__test/twitch/vods", {
+  $("exampleStreamArchive").addEventListener("click", () => {
+    els.streamArchiveEditor.value = JSON.stringify(getExampleArchivedStreams(), null, 2);
+  });
+
+  $("saveStreamArchive").addEventListener("click", () =>
+    withLoading("saveStreamArchive", async () => {
+      const payload = parseJsonEditor(els.streamArchiveEditor, "stream archive");
+      await requestJson("/api/v2/__test/twitch/streams", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       await refreshAll();
-      log("Saved vod list");
+      log("Saved stream archive");
     }).catch((e) => log(e.message, "err")),
   );
 

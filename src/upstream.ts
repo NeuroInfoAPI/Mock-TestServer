@@ -7,8 +7,8 @@ import {
   ScheduleResponse,
   ShopProduct,
   SubathonData,
+  TwitchArchivedStream,
   TwitchStreamData,
-  TwitchVod,
   XFeedAccount,
   XFeedEntry,
 } from "./contracts";
@@ -85,8 +85,8 @@ export async function importFromUpstream(input: ImportRequest): Promise<ImportRe
     case "stream":
       return callWithClient(null, (client) => client.getCurrentStream());
 
-    case "vods":
-      return callWithClient(input.token, (client) => client.getAllVods());
+    case "streams":
+      return callWithClient(input.token, (client) => client.getStreamArchive({ limit: 100 }));
 
     case "scheduleLatest":
       return callWithClient(null, (client) => client.getLatestSchedule());
@@ -150,9 +150,15 @@ export function asTwitchStreamData(value: unknown): TwitchStreamData | null {
   return value as TwitchStreamData;
 }
 
-export function asTwitchVods(value: unknown): TwitchVod[] | null {
+export function asTwitchArchivedStreams(value: unknown): TwitchArchivedStream[] | null {
   if (!Array.isArray(value)) return null;
-  return value as TwitchVod[];
+  for (const stream of value) {
+    if (!stream || typeof stream.streamId !== "string" || !Number.isFinite(stream.startedAt)) return null;
+    if (stream.endedAt !== null && !Number.isFinite(stream.endedAt)) return null;
+    if (typeof stream.title !== "string" || !Array.isArray(stream.games)) return null;
+    if (stream.vod !== null && (typeof stream.vod?.id !== "string" || typeof stream.vod?.isAvailable !== "boolean")) return null;
+  }
+  return value as TwitchArchivedStream[];
 }
 
 export function asScheduleResponse(value: unknown): ScheduleResponse | null {
@@ -207,6 +213,7 @@ export function asScheduleLinkedStreams(value: unknown): ScheduleLinkedStreamInf
     if (entry.status !== "live" && entry.status !== "waiting") return null;
     if (entry.linkType !== "on" && entry.linkType !== "collab") return null;
     if (typeof entry.channel?.id !== "string" || typeof entry.channel?.name !== "string") return null;
+    if (entry.channel.profileImageUrl != null && typeof entry.channel.profileImageUrl !== "string") return null;
     if (!entry.scheduleEntry || typeof entry.scheduleEntry !== "object") return null;
     if (typeof entry.stream?.isLive !== "boolean") return null;
   }

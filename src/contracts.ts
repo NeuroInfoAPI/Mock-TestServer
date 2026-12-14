@@ -16,6 +16,7 @@ import type {
   SubathonData,
   SubathonGoal,
   SubathonYearsResponse,
+  TwitchArchivedStream,
   TwitchChannel,
   TwitchOfflineStreamData,
   TwitchStreamData,
@@ -46,6 +47,7 @@ export type {
   SubathonData,
   SubathonGoal,
   SubathonYearsResponse,
+  TwitchArchivedStream,
   TwitchChannel,
   TwitchOfflineStreamData,
   TwitchStreamData,
@@ -94,7 +96,7 @@ export interface MockState {
   updatedAt: number;
   twitch: {
     stream: TwitchStreamState;
-    vods: TwitchVod[];
+    streams: TwitchArchivedStream[];
     scheduleLinkedStreams: ScheduleLinkedStreamInfo[];
   };
   schedule: {
@@ -124,6 +126,7 @@ export type ApiErrorCode =
   | "SC4"
   | "VD1"
   | "VD2"
+  | "VD3"
   | "SB1"
   | "SB2"
   | "SB3"
@@ -158,7 +161,7 @@ export interface ConnectionData {
 
 export type ImportTarget =
   | "stream"
-  | "vods"
+  | "streams"
   | "scheduleLatest"
   | "scheduleWeek"
   | "subathonCurrent"

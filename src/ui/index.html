@@ -68,7 +68,13 @@
             </svg>
             Subathon
           </button>
-          <button data-tab="xFeed">X Feed</button>
+          <button data-tab="xFeed">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 4h4.5L20 20h-4.5z" />
+              <path d="M20 4l-6.6 7.4M10.6 12.6L4 20" />
+            </svg>
+            X Feed
+          </button>
           <button data-tab="shop">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
@@ -133,7 +139,7 @@
               <div class="section-label">Import from real API</div>
               <div class="import-grid">
                 <button id="importStream" class="import-btn" data-icon="▶">Stream</button>
-                <button id="importVods" class="import-btn" data-icon="◉">VODs</button>
+                <button id="importStreamArchive" class="import-btn" data-icon="◉">Stream archive</button>
                 <button id="importScheduleLatest" class="import-btn" data-icon="◫">Latest schedule</button>
                 <button id="importSubathonCurrent" class="import-btn" data-icon="★">Current subathon</button>
                 <button id="importDevstreamTimes" class="import-btn" data-icon="◷">Devstream times</button>
@@ -163,7 +169,7 @@
         <section class="panel" data-panel="twitch">
           <div class="panel-head">
             <h2>Twitch</h2>
-            <p>Edit stream and VOD payloads returned by mock REST endpoints.</p>
+            <p>Edit stream and stream archive payloads returned by mock REST endpoints.</p>
           </div>
           <div class="cols">
             <div class="col">
@@ -178,12 +184,13 @@
             </div>
             <div class="col">
               <div class="editor-head">
-                <span class="section-label">VODs</span>
-                <code class="endpoint">GET /api/v2/twitch/vods</code>
+                <span class="section-label">Stream archive</span>
+                <code class="endpoint">GET /api/v2/twitch/streams</code>
               </div>
-              <textarea id="vodsEditor" class="editor" spellcheck="false"></textarea>
+              <textarea id="streamArchiveEditor" class="editor" spellcheck="false"></textarea>
               <div class="editor-foot">
-                <button id="saveVods" class="btn-action">Save vods</button>
+                <button id="exampleStreamArchive" class="btn-sm">Load example</button>
+                <button id="saveStreamArchive" class="btn-action">Save stream archive</button>
               </div>
             </div>
           </div>

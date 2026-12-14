@@ -5,9 +5,9 @@ import {
   ScheduleResponse,
   ShopProduct,
   SubathonData,
+  TwitchArchivedStream,
   TwitchChannel,
   TwitchStreamState,
-  TwitchVod,
 } from "./contracts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -163,37 +163,69 @@ function createDefaultStream(now: number, weeks: Record<string, ScheduleResponse
   };
 }
 
-function createDefaultVods(now: number): TwitchVod[] {
+function createDefaultStreams(now: number): TwitchArchivedStream[] {
+  const liveStartedAt = now - 45 * 60 * 1000;
+  const outerWildsStartedAt = now - 3 * DAY_MS;
+  const firstStreamStartedAt = now - 7 * DAY_MS;
+
   return [
     {
-      id: "2525705075",
-      streamId: "323888365817",
-      title: "My First Livestream - Neuro-sama",
-      url: "https://www.twitch.tv/videos/2525705075",
-      viewable: "public",
-      type: "archive",
-      language: "en",
-      duration: "2h21m20s",
-      viewCount: 80346,
-      createdAt: now - 7 * DAY_MS,
-      publishedAt: now - 7 * DAY_MS,
-      thumbnailUrl:
-        "https://static-cdn.jtvnw.net/cf_vods/d3fi1amfgojobc/392eb4c5d5a13379e26f_vedal987_323888365817_1753812000//thumb/thumb0-%{width}x%{height}.jpg",
+      streamId: "331913732989",
+      startedAt: liveStartedAt,
+      endedAt: null,
+      title: "Local Mock Stream: Testing NeuroInfo Client",
+      games: [{ id: "509658", name: "Just Chatting", startedAt: liveStartedAt }],
+      vod: null,
     },
     {
-      id: "2534657392",
       streamId: "324276445817",
+      startedAt: outerWildsStartedAt,
+      endedAt: outerWildsStartedAt + (4 * 3600 + 27 * 60 + 10) * 1000,
       title: "OUTER WILDS w/ VEDAL AND NEURO",
-      url: "https://www.twitch.tv/videos/2534657392",
-      viewable: "public",
-      type: "archive",
-      language: "en",
-      duration: "4h27m10s",
-      viewCount: 112395,
-      createdAt: now - 3 * DAY_MS,
-      publishedAt: now - 3 * DAY_MS,
-      thumbnailUrl:
-        "https://static-cdn.jtvnw.net/cf_vods/d3fi1amfgojobc/5f171bfa046b419abede_vedal987_324276445817_1754675999//thumb/thumb0-%{width}x%{height}.jpg",
+      games: [
+        { id: "509658", name: "Just Chatting", startedAt: outerWildsStartedAt },
+        { id: "496712", name: "Outer Wilds", startedAt: outerWildsStartedAt + 20 * 60 * 1000 },
+      ],
+      vod: {
+        id: "2534657392",
+        streamId: "324276445817",
+        title: "OUTER WILDS w/ VEDAL AND NEURO",
+        url: "https://www.twitch.tv/videos/2534657392",
+        viewable: "public",
+        type: "archive",
+        language: "en",
+        duration: "4h27m10s",
+        viewCount: 112395,
+        createdAt: outerWildsStartedAt,
+        publishedAt: outerWildsStartedAt,
+        thumbnailUrl:
+          "https://static-cdn.jtvnw.net/cf_vods/d3fi1amfgojobc/5f171bfa046b419abede_vedal987_324276445817_1754675999//thumb/thumb0-%{width}x%{height}.jpg",
+        isAvailable: true,
+      },
+    },
+    {
+      streamId: "323888365817",
+      startedAt: firstStreamStartedAt,
+      endedAt: firstStreamStartedAt + (2 * 3600 + 21 * 60 + 20) * 1000,
+      title: "My First Livestream - Neuro-sama",
+      games: [],
+      vod: {
+        id: "2525705075",
+        streamId: "323888365817",
+        title: "My First Livestream - Neuro-sama",
+        url: "https://www.twitch.tv/videos/2525705075",
+        viewable: "public",
+        type: "archive",
+        language: "en",
+        duration: "2h21m20s",
+        viewCount: 80346,
+        createdAt: firstStreamStartedAt,
+        publishedAt: firstStreamStartedAt,
+        thumbnailUrl:
+          "https://static-cdn.jtvnw.net/cf_vods/d3fi1amfgojobc/392eb4c5d5a13379e26f_vedal987_323888365817_1753812000//thumb/thumb0-%{width}x%{height}.jpg",
+        isAvailable: false,
+        unavailableSince: now - DAY_MS,
+      },
     },
   ];
 }
@@ -362,7 +394,7 @@ export function createDefaultMockState(): MockState {
     updatedAt: now,
     twitch: {
       stream: createDefaultStream(now, weeks),
-      vods: createDefaultVods(now),
+      streams: createDefaultStreams(now),
       scheduleLinkedStreams: [],
     },
     schedule: {

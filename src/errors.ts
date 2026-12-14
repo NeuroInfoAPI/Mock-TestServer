@@ -10,6 +10,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   SC4: "Search query must be at least 3 characters long",
   VD1: "No vod found with the given stream id.",
   VD2: "No vods found in the database.",
+  VD3: "No archived stream found with the given stream or VOD id.",
   SB1: "No active subathon found",
   SB2: "Year parameter is required",
   SB3: "Invalid year parameter or year cannot be in the future",

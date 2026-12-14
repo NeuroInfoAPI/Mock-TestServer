@@ -16,6 +16,7 @@ import {
   ShopProduct,
   ScheduleStatus,
   SubathonData,
+  TwitchArchivedStream,
   TwitchStreamData,
   TwitchVod,
   WsEventType,
@@ -34,8 +35,8 @@ import {
   asScheduleResponse,
   asSubathonArray,
   asSubathonData,
+  asTwitchArchivedStreams,
   asTwitchStreamData,
-  asTwitchVods,
   asXFeedEntries,
   importFromUpstream,
 } from "./upstream";
@@ -56,7 +57,7 @@ const CORS_HEADERS = {
 
 const IMPORT_TARGETS: ImportTarget[] = [
   "stream",
-  "vods",
+  "streams",
   "scheduleLatest",
   "scheduleWeek",
   "subathonCurrent",
@@ -67,6 +68,14 @@ const IMPORT_TARGETS: ImportTarget[] = [
   "scheduleLinkedStreams",
   "shopProducts",
 ];
+
+const DEFAULT_STREAM_ARCHIVE_LIMIT = 25;
+
+/** `/twitch/vods` and `/twitch/vod` are deprecated in favor of the stream archive, like in the real API. */
+const VOD_DEPRECATION_HEADERS = {
+  Deprecation: "true",
+  Link: '<https://docs.neuroinfoapi.dev/>; rel="deprecation"',
+};
 
 /** Static mock exchange rates relative to USD. Unknown currencies keep their original prices, like the real API. */
 const MOCK_USD_RATES: Record<string, number> = {
@@ -184,6 +193,22 @@ function makeBlogFeedResponse(feed: BlogFeedData, includeRaw: boolean): BlogFeed
 
 function hasRepeatedParam(url: URL, ...names: string[]): boolean {
   return names.some((name) => url.searchParams.getAll(name).length > 1);
+}
+
+/** Reads an optional integer query parameter. Returns `undefined` when it is invalid. */
+function parseIntParam(url: URL, name: string, min: number, max = Number.MAX_SAFE_INTEGER): number | null | undefined {
+  const raw = url.searchParams.get(name);
+  if (raw == null) return null;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= min && value <= max ? value : undefined;
+}
+
+/** VODs that are still on Twitch, newest first, without the archive-only fields. Backs the deprecated VOD endpoints. */
+function getAvailableVods(streams: TwitchArchivedStream[]): TwitchVod[] {
+  return streams
+    .flatMap((stream) => (stream.vod?.isAvailable ? [stream.vod] : []))
+    .map(({ isAvailable, ...vod }) => vod)
+    .sort((a, b) => b.createdAt - a.createdAt);
 }
 
 function convertMoney(money: ShopMoney, targetCurrency: string): ShopMoney {
@@ -371,13 +396,44 @@ async function startServer() {
         return jsonResponse(state.twitch.scheduleLinkedStreams, 200, { "Cache-Control": "public, max-age=5" });
       }
 
+      if (path === "/twitch/streams" && method === "GET") {
+        const auth = requireAuthHeader(request);
+        if (!auth.ok) return auth.response!;
+
+        const streamId = url.searchParams.get("streamId");
+        const vodId = url.searchParams.get("vodId");
+        const limit = parseIntParam(url, "limit", 1, 100);
+        const before = parseIntParam(url, "before", 0);
+        if (streamId === "" || vodId === "" || limit === undefined || before === undefined) {
+          return jsonResponse(errorPayload("AP4", url.pathname), 400);
+        }
+
+        const streams = stateStore.getSnapshot().twitch.streams;
+        const cache = { "Cache-Control": "private, max-age=60" };
+
+        // vodId wins if both are given
+        if (vodId || streamId) {
+          const stream = vodId
+            ? streams.find((entry) => entry.vod?.id === vodId)
+            : streams.find((entry) => entry.streamId === streamId);
+          if (!stream) return jsonResponse(errorPayload("VD3", url.pathname), 404);
+          return jsonResponse(stream, 200, cache);
+        }
+
+        const page = streams
+          .filter((entry) => before === null || entry.startedAt < before)
+          .sort((a, b) => b.startedAt - a.startedAt)
+          .slice(0, limit ?? DEFAULT_STREAM_ARCHIVE_LIMIT);
+        return jsonResponse(page, 200, cache);
+      }
+
       if (path === "/twitch/vods" && method === "GET") {
         const auth = requireAuthHeader(request);
         if (!auth.ok) return auth.response!;
 
-        const state = stateStore.getSnapshot();
-        if (state.twitch.vods.length === 0) return jsonResponse(errorPayload("VD2"), 404);
-        return jsonResponse(state.twitch.vods, 200, { "Cache-Control": "public, max-age=900" });
+        const vods = getAvailableVods(stateStore.getSnapshot().twitch.streams);
+        if (vods.length === 0) return jsonResponse(errorPayload("VD2"), 404, VOD_DEPRECATION_HEADERS);
+        return jsonResponse(vods, 200, { "Cache-Control": "public, max-age=900", ...VOD_DEPRECATION_HEADERS });
       }
 
       if (path === "/twitch/vod" && method === "GET") {
@@ -385,12 +441,11 @@ async function startServer() {
         if (!auth.ok) return auth.response!;
 
         const streamId = String(url.searchParams.get("streamId") || url.searchParams.get("id") || "").trim();
-        if (!streamId) return jsonResponse(errorPayload("VD1"), 400);
+        if (!streamId) return jsonResponse(errorPayload("VD1"), 400, VOD_DEPRECATION_HEADERS);
 
-        const state = stateStore.getSnapshot();
-        const vod = state.twitch.vods.find((entry) => entry.streamId === streamId);
-        if (!vod) return jsonResponse(errorPayload("VD1"), 404);
-        return jsonResponse(vod, 200, { "Cache-Control": "public, max-age=3600" });
+        const vod = getAvailableVods(stateStore.getSnapshot().twitch.streams).find((entry) => entry.streamId === streamId);
+        if (!vod) return jsonResponse(errorPayload("VD1"), 404, VOD_DEPRECATION_HEADERS);
+        return jsonResponse(vod, 200, { "Cache-Control": "public, max-age=3600", ...VOD_DEPRECATION_HEADERS });
       }
 
       if (path === "/schedule" && method === "GET") {
@@ -657,11 +712,11 @@ async function startServer() {
         return jsonResponse({ ok: true });
       }
 
-      if (path === "/__test/twitch/vods" && method === "PUT") {
-        const body = await parseJsonBody<TwitchVod[]>(request);
-        if (!Array.isArray(body)) return jsonResponse({ error: "Invalid payload" }, 400);
+      if (path === "/__test/twitch/streams" && method === "PUT") {
+        const streams = asTwitchArchivedStreams(await parseJsonBody<unknown>(request));
+        if (!streams) return jsonResponse({ error: "Invalid payload" }, 400);
 
-        stateStore.setVods(body);
+        stateStore.setStreams(streams);
         return jsonResponse({ ok: true });
       }
 
@@ -828,10 +883,10 @@ async function startServer() {
             stateStore.setStream(stream);
             break;
           }
-          case "vods": {
-            const vods = asTwitchVods(result.data);
-            if (!vods) return jsonResponse({ error: "Unexpected upstream payload" }, 502);
-            stateStore.setVods(vods);
+          case "streams": {
+            const streams = asTwitchArchivedStreams(result.data);
+            if (!streams) return jsonResponse({ error: "Unexpected upstream payload" }, 502);
+            stateStore.setStreams(streams);
             break;
           }
           case "scheduleLatest": {

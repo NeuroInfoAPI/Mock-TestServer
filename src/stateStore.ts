@@ -8,6 +8,7 @@ import {
   ScheduleResponse,
   ShopProduct,
   SubathonData,
+  TwitchArchivedStream,
   TwitchStreamData,
   TwitchStreamState,
   TwitchVod,
@@ -83,13 +84,16 @@ export class StateStore {
     this.bumpAndSave();
   }
 
-  setVods(vods: TwitchVod[]): void {
-    this.state.twitch.vods = deepClone(vods);
+  setStreams(streams: TwitchArchivedStream[]): void {
+    this.state.twitch.streams = deepClone(streams);
     this.bumpAndSave();
   }
 
   setScheduleLinkedStreams(streams: ScheduleLinkedStreamInfo[]): void {
-    this.state.twitch.scheduleLinkedStreams = deepClone(streams);
+    this.state.twitch.scheduleLinkedStreams = deepClone(streams).map((entry) => ({
+      ...entry,
+      channel: { ...entry.channel, profileImageUrl: entry.channel.profileImageUrl ?? null },
+    }));
     this.bumpAndSave();
   }
 
@@ -242,10 +246,11 @@ function sanitizeState(state: MockState): MockState {
   next.schedule.devstreamtimes = Array.isArray(next.schedule.devstreamtimes) ? next.schedule.devstreamtimes : [];
 
   next.twitch.stream = normalizeStreamState(next.twitch.stream ?? { isLive: false }, next.schedule.weeks);
-  next.twitch.vods = Array.isArray(next.twitch.vods) ? next.twitch.vods : [];
+  next.twitch.streams = migrateStreamArchive(next.twitch);
   next.twitch.scheduleLinkedStreams = Array.isArray(next.twitch.scheduleLinkedStreams)
     ? next.twitch.scheduleLinkedStreams.map((entry) => ({
         ...entry,
+        channel: { ...entry.channel, profileImageUrl: entry.channel.profileImageUrl ?? null },
         scheduleEntry: {
           ...entry.scheduleEntry,
           segments: Array.isArray(entry.scheduleEntry?.segments) ? entry.scheduleEntry.segments : [],
@@ -298,6 +303,32 @@ function migrateScheduleWeeks(weeks: Record<string, ScheduleResponse>): Record<s
   }
 
   return migrated;
+}
+
+/** State files before the stream archive only stored `twitch.vods`; each VOD becomes an archived stream. */
+function migrateStreamArchive(twitch: MockState["twitch"] & { vods?: TwitchVod[] }): TwitchArchivedStream[] {
+  const legacyVods = twitch.vods;
+  delete twitch.vods;
+
+  if (Array.isArray(twitch.streams)) return twitch.streams;
+  if (!Array.isArray(legacyVods)) return [];
+
+  return legacyVods.map((vod) => ({
+    streamId: vod.streamId,
+    startedAt: vod.createdAt,
+    endedAt: vod.createdAt + parseVodDurationMs(vod.duration),
+    title: vod.title,
+    games: [],
+    vod: { ...vod, isAvailable: true },
+  }));
+}
+
+/** Parses Twitch VOD durations such as `2h21m20s`. */
+function parseVodDurationMs(duration: string): number {
+  const match = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(duration);
+  if (!match) return 0;
+  const [, hours = "0", minutes = "0", seconds = "0"] = match;
+  return ((Number(hours) * 60 + Number(minutes)) * 60 + Number(seconds)) * 1000;
 }
 
 function normalizeStreamState(raw: TwitchStreamData, weeks: Record<string, ScheduleResponse>): TwitchStreamState {
