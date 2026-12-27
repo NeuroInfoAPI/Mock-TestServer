@@ -1,4 +1,4 @@
-import { ApiErrorCode, ApiErrorPayload } from "./contracts";
+import type { ApiErrorCode, ApiErrorPayload } from "./contracts";
 
 const MESSAGES: Record<ApiErrorCode, string> = {
   AP1: "Internal server error",

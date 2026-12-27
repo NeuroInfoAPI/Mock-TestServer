@@ -15,22 +15,15 @@ export class TicketStore {
 
   issue(authKey: string): string {
     this.cleanupExpired();
-
     const ticket = randomUUID().replace(/-/g, "");
-    this.entries.set(ticket, {
-      authKey,
-      expiresAt: Date.now() + this.ttlMs,
-    });
-
+    this.entries.set(ticket, { authKey, expiresAt: Date.now() + this.ttlMs });
     return ticket;
   }
 
   consume(ticket: string): TicketData | null {
     const entry = this.entries.get(ticket);
     this.entries.delete(ticket);
-
-    if (!entry) return null;
-    if (entry.expiresAt < Date.now()) return null;
+    if (!entry || entry.expiresAt < Date.now()) return null;
     return entry;
   }
 

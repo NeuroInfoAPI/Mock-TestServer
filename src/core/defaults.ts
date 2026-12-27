@@ -1,4 +1,4 @@
-import {
+import type {
   BlogFeedData,
   MockState,
   ScheduleEntry,
@@ -23,7 +23,7 @@ export const DEFAULT_MAIN_CHANNEL: TwitchChannel = {
 };
 
 export function deepClone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
+  return structuredClone(value);
 }
 
 export function getScheduleKey(year: number, week: number): string {
@@ -39,8 +39,7 @@ export function splitScheduleKey(key: string): { year: number; week: number } | 
 }
 
 export function compareYearWeek(a: { year: number; week: number }, b: { year: number; week: number }): number {
-  if (a.year !== b.year) return a.year - b.year;
-  return a.week - b.week;
+  return a.year !== b.year ? a.year - b.year : a.week - b.week;
 }
 
 export function getIsoWeekAndYear(date: Date): { week: number; year: number } {
@@ -62,13 +61,7 @@ export function startOfIsoWeek(input: Date): Date {
 
 function buildScheduleFromWeekStart(weekStart: Date, year: number, week: number, seed: number): ScheduleResponse {
   const entries = [
-    {
-      day: 2,
-      hour: 19,
-      minute: 0,
-      message: seed % 2 === 0 ? "Neuro Stream" : "Neuro Karaoke",
-      type: "normal" as const,
-    },
+    { day: 2, hour: 19, minute: 0, message: seed % 2 === 0 ? "Neuro Stream" : "Neuro Karaoke", type: "normal" as const },
     {
       day: 4,
       hour: 19,
@@ -76,13 +69,7 @@ function buildScheduleFromWeekStart(weekStart: Date, year: number, week: number,
       message: seed % 3 === 0 ? "Evil Stream" : "Collab Stream",
       type: seed % 3 === 0 ? ("normal" as const) : ("TBD" as const),
     },
-    {
-      day: 6,
-      hour: 18,
-      minute: 0,
-      message: "Offline",
-      type: "offline" as const,
-    },
+    { day: 6, hour: 18, minute: 0, message: "Offline", type: "offline" as const },
   ];
 
   return {
@@ -147,10 +134,7 @@ function createDefaultStream(now: number, weeks: Record<string, ScheduleResponse
     isLive: true,
     id: "331913732989",
     title: "Local Mock Stream: Testing NeuroInfo Client",
-    game: {
-      id: "509658",
-      name: "Just Chatting",
-    },
+    game: { id: "509658", name: "Just Chatting" },
     language: "en",
     tags: ["Mock", "Testing", "NeuroInfoAPI"],
     isMature: false,
@@ -369,8 +353,8 @@ export function createDefaultMockState(): MockState {
   const currentIso = getIsoWeekAndYear(today);
   const monday = startOfIsoWeek(today);
 
-  const previousWeekStart = new Date(monday.getTime() - 7 * DAY_MS);
-  const nextWeekStart = new Date(monday.getTime() + 7 * DAY_MS);
+  const previousWeekStart = new Date(monday.getTime() - WEEK_MS);
+  const nextWeekStart = new Date(monday.getTime() + WEEK_MS);
 
   const previousIso = getIsoWeekAndYear(previousWeekStart);
   const nextIso = getIsoWeekAndYear(nextWeekStart);
@@ -379,13 +363,10 @@ export function createDefaultMockState(): MockState {
   const currentSchedule = buildScheduleFromWeekStart(monday, currentIso.year, currentIso.week, 2);
   const nextSchedule = buildScheduleFromWeekStart(nextWeekStart, nextIso.year, nextIso.week, 3);
 
-  const previousKey = getScheduleKey(previousSchedule.year, previousSchedule.week);
-  const currentKey = getScheduleKey(currentSchedule.year, currentSchedule.week);
   const nextKey = getScheduleKey(nextSchedule.year, nextSchedule.week);
-
   const weeks: Record<string, ScheduleResponse> = {
-    [previousKey]: previousSchedule,
-    [currentKey]: currentSchedule,
+    [getScheduleKey(previousSchedule.year, previousSchedule.week)]: previousSchedule,
+    [getScheduleKey(currentSchedule.year, currentSchedule.week)]: currentSchedule,
     [nextKey]: nextSchedule,
   };
 

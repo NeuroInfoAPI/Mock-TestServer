@@ -1,14 +1,14 @@
 import type {
+  BlogEntryBodySection,
   BlogFeedData,
   BlogFeedEntry,
-  BlogEntryBodySection,
   ScheduleEntry,
-  ScheduleLinkedStreamInfo,
   ScheduleLatestResponse,
+  ScheduleLinkedStreamInfo,
   ScheduleResponse,
   ScheduleSearchCursor,
-  ScheduleSearchResultItem,
   ScheduleSearchResponse,
+  ScheduleSearchResultItem,
   ScheduleStatus,
   ScheduleWeeksResponse,
   ShopMoney,
@@ -30,16 +30,16 @@ import type {
 } from "@neuroinfoapi-client/bun";
 
 export type {
+  BlogEntryBodySection,
   BlogFeedData,
   BlogFeedEntry,
-  BlogEntryBodySection,
   ScheduleEntry,
-  ScheduleLinkedStreamInfo,
   ScheduleLatestResponse,
+  ScheduleLinkedStreamInfo,
   ScheduleResponse,
   ScheduleSearchCursor,
-  ScheduleSearchResultItem,
   ScheduleSearchResponse,
+  ScheduleSearchResultItem,
   ScheduleStatus,
   ScheduleWeeksResponse,
   ShopMoney,
@@ -66,7 +66,7 @@ export const ALL_SCHEDULE_STATUSES = ["auto_twitch", "auto_discord", "confirmed"
 
 export const ALL_SCHEDULE_DAY_TYPES = ["normal", "offline", "canceled", "TBD", "unknown"] as const satisfies readonly ScheduleDayType[];
 
-export const ALL_EVENT_TYPES: readonly WsEventType[] = [
+export const ALL_EVENT_TYPES = [
   "shopProductsUpdate",
   "blogFeedUpdate",
   "xFeedNewEntries",
@@ -83,12 +83,36 @@ export const ALL_EVENT_TYPES: readonly WsEventType[] = [
   "scheduleLinkedStreamOffline",
   "streamRaidIncoming",
   "streamRaidOutgoing",
-] as const;
+] as const satisfies readonly WsEventType[];
 
 export const ALL_X_FEED_ACCOUNTS = ["NeurosamaAI", "EvilNeuroAI", "Vedal987"] as const satisfies readonly XFeedAccount[];
 
+export const ALL_IMPORT_TARGETS = [
+  "stream",
+  "streams",
+  "scheduleLatest",
+  "scheduleWeek",
+  "subathonCurrent",
+  "subathonYear",
+  "devstreamtimes",
+  "blogFeed",
+  "xFeed",
+  "scheduleLinkedStreams",
+  "shopProducts",
+] as const;
+
+export type ImportTarget = (typeof ALL_IMPORT_TARGETS)[number];
+
 export function isXFeedAccount(value: unknown): value is XFeedAccount {
-  return typeof value === "string" && ALL_X_FEED_ACCOUNTS.includes(value as XFeedAccount);
+  return typeof value === "string" && (ALL_X_FEED_ACCOUNTS as readonly string[]).includes(value);
+}
+
+export function isWsEventType(value: unknown): value is WsEventType {
+  return typeof value === "string" && (ALL_EVENT_TYPES as readonly string[]).includes(value);
+}
+
+export function isImportTarget(value: unknown): value is ImportTarget {
+  return typeof value === "string" && (ALL_IMPORT_TARGETS as readonly string[]).includes(value);
 }
 
 export interface MockState {
@@ -158,16 +182,3 @@ export interface ConnectionData {
   openedAt: number;
   subscriptions: Set<WsEventType>;
 }
-
-export type ImportTarget =
-  | "stream"
-  | "streams"
-  | "scheduleLatest"
-  | "scheduleWeek"
-  | "subathonCurrent"
-  | "subathonYear"
-  | "devstreamtimes"
-  | "blogFeed"
-  | "xFeed"
-  | "scheduleLinkedStreams"
-  | "shopProducts";

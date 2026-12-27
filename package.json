@@ -6,12 +6,14 @@
   "license": "MIT",
   "description": "Bun-based local NeuroInfoApi mock server (REST + WebSocket) with persistent state and upstream import support",
   "scripts": {
-    "run": "bun run src/index.ts"
+    "run": "bun run src/index.ts",
+    "typecheck": "bun run tsc --noEmit",
+    "test": "bun test"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "private": true,
   "dependencies": {
